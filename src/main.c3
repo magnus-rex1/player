@@ -62,6 +62,18 @@ fn void init_app()
 
 	GfxSize initial_px = state.win.get_size_in_pixels();
 	gl_viewport(0, 0, initial_px.x, initial_px.y);
+
+	state.flat_shader = create_shader_prog(FLAT_VS, FLAT_FS);
+	state.loc_flat_col = gl_get_uniform_location(state.flat_shader, "color");
+
+	
+	gl_gen_vertex_arrays(1, &state.dyn_vao);
+	gl_gen_buffers(1, &state.dyn_vbo);
+	gl_bind_vertex_array(state.dyn_vao);
+	gl_bind_buffer(GL_ARRAY_BUFFER, state.dyn_vbo);
+	gl_enable_vertex_attrib_array(0);
+	gl_vertex_attrib_pointer(0, 2, GL_FLOAT, GL_FALSE, (int)(2 * float::size), null);
+	gl_bind_vertex_array(0);
 }
 
 fn void cleanup_app()
@@ -89,10 +101,13 @@ fn void on_repaint(GfxWindow* w, GfxRect rect) => @pool()
 	GfxSize px_sz = w.get_size_in_pixels();
 	gl_viewport(0, 0, px_sz.x, px_sz.y);
 
-	gl_clear_color(0.08f, 0.09f, 0.11f, 0.996f);
+	gl_clear_color(0.5f, 0.09f, 0.11f, 0.996f);
 	gl_color_mask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 	gl_clear(GL_COLOR_BUFFER_BIT);
+	gl_color_mask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
+	draw_ui(win_sz, w.get_mouse(), null);
+	
 	w.swap_opengl_buffers();
 }
 
