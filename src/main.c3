@@ -53,7 +53,7 @@ fn void init_app()
 	GfxRect wa = get_active_workarea();
 
 	GfxWindowFlags wflags = { .focus, .open_gl, .allow_dnd, .transparent };
-	state.win = gfx::create_window(WINDOW_TITLE, wa.x, wa.y, WINDOW_WIDTH, wa.height, wflags)!!;
+	state.win = gfx::create_window(WINDOW_TITLE, wa.width/3, wa.y, WINDOW_WIDTH, wa.height, wflags)!!;
 	state.win.set_min_size({ WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT });
 	state.win.set_repaint_callback(&on_repaint);
 	init_app_icon();
@@ -71,9 +71,9 @@ fn void init_app()
 	gl_gen_buffers(1, &state.dyn_vbo);
 	gl_bind_vertex_array(state.dyn_vao);
 	gl_bind_buffer(GL_ARRAY_BUFFER, state.dyn_vbo);
-	gl_enable_vertex_attrib_array(0);
-	gl_vertex_attrib_pointer(0, 2, GL_FLOAT, GL_FALSE, (int)(2 * float::size), null);
-	gl_bind_vertex_array(0);
+	// gl_enable_vertex_attrib_array(0);
+	// gl_vertex_attrib_pointer(0, 2, GL_FLOAT, GL_FALSE, (int)(2 * float::size), null);
+	// gl_bind_vertex_array(0);
 }
 
 fn void cleanup_app()
@@ -89,6 +89,9 @@ fn void dispatch_event(GfxEvent* e)
 		case SCALE_UPDATED:
 			GfxSize px_sz = state.win.get_size_in_pixels();
 			gl_viewport(0, 0, px_sz.x, px_sz.y);
+		case KEY_PRESSED:
+			// NOTE: remove this case
+			if (e.key.value == ESCAPE) state.win.set_should_close(true);
 		default:
 			break;
 	}
@@ -257,6 +260,7 @@ alias PfnVoid_Uniform4fv   = fn void(int, int, float*);
 alias PfnVoid_BufferData   = fn void(GLenum, sz, void*, GLenum);
 alias PfnVoid_VertexAttrib = fn void(uint, int, GLenum, GLboolean, int, void*);
 alias PfnVoid_Enum_Int2    = fn void(GLenum, int, int);
+alias PfnVoid_UniformMatrix4fv = fn void(int, sz, GLboolean, float*);
 
 PfnVoid_Int4         gl_viewport;
 PfnVoid_Enum         gl_enable;
@@ -292,6 +296,7 @@ PfnVoid_Uint         gl_enable_vertex_attrib_array;
 PfnVoid_VertexAttrib gl_vertex_attrib_pointer;
 PfnVoid_Enum         gl_active_texture;
 PfnVoid_Enum_Int2    gl_draw_arrays;
+PfnVoid_UniformMatrix4fv gl_uniform_matrix4fv;
 
 macro @gl_load(#fn_var, $name)
 {
@@ -334,4 +339,5 @@ fn void load_gl()
 	@gl_load(gl_vertex_attrib_pointer,      "glVertexAttribPointer");
 	@gl_load(gl_active_texture,             "glActiveTexture");
 	@gl_load(gl_draw_arrays,                "glDrawArrays");
+	@gl_load(gl_uniform_matrix4fv, 			"glUniformMatrix4fv");
 }
