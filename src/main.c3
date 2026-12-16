@@ -21,6 +21,7 @@ struct AppState
 	uint dyn_vao;
 	uint dyn_vbo;
 }
+Shader flat_shader;
 
 fn int main(String[] args)
 {
@@ -56,6 +57,7 @@ fn void init_app()
 	state.win = gfx::create_window(WINDOW_TITLE, wa.width/3, wa.y, WINDOW_WIDTH, wa.height, wflags)!!;
 	state.win.set_min_size({ WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT });
 	state.win.set_repaint_callback(&on_repaint);
+
 	init_app_icon();
 
 	load_gl();
@@ -63,7 +65,9 @@ fn void init_app()
 	GfxSize initial_px = state.win.get_size_in_pixels();
 	gl_viewport(0, 0, initial_px.x, initial_px.y);
 
-	state.flat_shader = create_shader_prog(FLAT_VS, FLAT_FS);
+	// state.flat_shader = create_shader_prog(FLAT_VS, FLAT_FS);
+	Shader flat_shader = load_shader_from_memory(FLAT_VS, FLAT_FS);
+	state.flat_shader = flat_shader.id;
 	state.loc_flat_col = gl_get_uniform_location(state.flat_shader, "color");
 
 	
@@ -216,6 +220,12 @@ fn void init_app_icon()
 alias GLenum     = uint;
 alias GLboolean  = char;
 alias GLbitfield = uint;
+alias GLchar 	 = ichar;
+alias GLint 	 = int;
+alias GLfloat	 = float;
+alias GLsizei 	 = int;
+alias GLuint 	 = uint;
+alias GLubyte 	 = char;
 
 const GLenum GL_COLOR_BUFFER_BIT    = 0x00004000;
 const GLboolean GL_FALSE            = 0;
@@ -239,6 +249,8 @@ const GLenum GL_ARRAY_BUFFER        = 0x8892;
 const GLenum GL_DYNAMIC_DRAW        = 0x88E8;
 const GLenum GL_FRAGMENT_SHADER     = 0x8B30;
 const GLenum GL_VERTEX_SHADER       = 0x8B31;
+const GLenum GL_COMPILE_STATUS 		= 0x8B81;
+const GLenum GL_LINK_STATUS 		= 0x8B82;
 
 alias PfnVoid_Int4         = fn void(int, int, int, int);
 alias PfnVoid_Enum         = fn void(GLenum);
@@ -251,7 +263,7 @@ alias PfnVoid_Enum_Uint    = fn void(GLenum, uint);
 alias PfnVoid_TexImage2D   = fn void(GLenum, int, int, int, int, int, GLenum, GLenum, void*);
 alias PfnVoid_Enum2_Int    = fn void(GLenum, GLenum, int);
 alias PfnUint_Enum         = fn uint(GLenum);
-alias PfnVoid_ShaderSource = fn void(uint, int, char**, int*);
+alias PfnVoid_ShaderSource = fn void(uint, int, ichar**, int*);
 alias PfnUint_Void         = fn uint();
 alias PfnVoid_Uint2        = fn void(uint, uint);
 alias PfnVoid_Uint         = fn void(uint);
@@ -261,6 +273,15 @@ alias PfnVoid_BufferData   = fn void(GLenum, sz, void*, GLenum);
 alias PfnVoid_VertexAttrib = fn void(uint, int, GLenum, GLboolean, int, void*);
 alias PfnVoid_Enum_Int2    = fn void(GLenum, int, int);
 alias PfnVoid_UniformMatrix4fv = fn void(int, sz, GLboolean, float*);
+alias PfnVoid_Uniform1f = fn void(GLint location, GLfloat v0);
+alias PfnVoid_Uniform1i = fn void(GLint location, GLint v0);
+alias PfnVoid_Uniform3fv = fn void(GLint location, GLsizei count, GLfloat* value);
+
+alias PfnVoid_GetShaderiv = fn void(GLuint shader, GLenum pname, GLint* params);
+alias PfnVoid_GetShaderInfoLog = fn void(GLuint shader, GLsizei maxLength, GLsizei* length, GLchar* infoLog);
+alias PfnVoid_GetProgramiv = fn void(GLuint shader, GLenum pname, GLint* params);
+alias PfnVoid_GetProgramInfoLog = fn void(GLuint shader, GLsizei maxLength, GLsizei* length, GLchar* infoLog);
+alias PfnVoid_GetString = fn GLubyte*(GLenum name);
 
 PfnVoid_Int4         gl_viewport;
 PfnVoid_Enum         gl_enable;
@@ -284,7 +305,7 @@ PfnVoid_Uint         gl_delete_shader;
 PfnVoid_Uint         gl_delete_program;
 PfnInt_Uint_CharPtr  gl_get_uniform_location;
 PfnVoid_Uint         gl_use_program;
-PfnVoid_Uniform4fv   gl_uniform_4fv;
+PfnVoid_Uniform4fv   gl_uniform4fv;
 PfnVoid_Int_UintPtr  gl_gen_vertex_arrays;
 PfnVoid_Int_UintPtr  gl_delete_vertex_arrays;
 PfnVoid_Uint         gl_bind_vertex_array;
@@ -297,7 +318,16 @@ PfnVoid_VertexAttrib gl_vertex_attrib_pointer;
 PfnVoid_Enum         gl_active_texture;
 PfnVoid_Enum_Int2    gl_draw_arrays;
 PfnVoid_UniformMatrix4fv gl_uniform_matrix4fv;
+PfnVoid_Uniform1f  gl_uniform1f;
+PfnVoid_Uniform1i  gl_uniform1i;
+PfnVoid_Uniform3fv gl_uniform3fv;
 
+PfnVoid_GetShaderiv 		gl_get_shaderiv;
+PfnVoid_GetShaderInfoLog 	gl_get_shader_infolog;
+PfnVoid_GetProgramiv 		gl_get_programiv;
+PfnVoid_GetProgramInfoLog 	gl_get_program_infolog;
+PfnVoid_GetString 			gl_get_string;
+	
 macro @gl_load(#fn_var, $name)
 {
 	#fn_var = ($Typeof(#fn_var))gfx::get_opengl_proc($name);
@@ -327,7 +357,7 @@ fn void load_gl()
 	@gl_load(gl_delete_program,             "glDeleteProgram");
 	@gl_load(gl_get_uniform_location,       "glGetUniformLocation");
 	@gl_load(gl_use_program,                "glUseProgram");
-	@gl_load(gl_uniform_4fv,                "glUniform4fv");
+	@gl_load(gl_uniform4fv,                	"glUniform4fv");
 	@gl_load(gl_gen_vertex_arrays,          "glGenVertexArrays");
 	@gl_load(gl_delete_vertex_arrays,       "glDeleteVertexArrays");
 	@gl_load(gl_bind_vertex_array,          "glBindVertexArray");
@@ -340,4 +370,12 @@ fn void load_gl()
 	@gl_load(gl_active_texture,             "glActiveTexture");
 	@gl_load(gl_draw_arrays,                "glDrawArrays");
 	@gl_load(gl_uniform_matrix4fv, 			"glUniformMatrix4fv");
+	@gl_load(gl_uniform1f, 					"glUniform1f");
+   	@gl_load(gl_uniform1i, 					"glUniform1i");
+    @gl_load(gl_uniform3fv, 				"glUniform3fv");
+    @gl_load(gl_get_shaderiv, 				"glGetShaderiv");
+   	@gl_load(gl_get_shader_infolog, 		"glGetShaderInfoLog"); 
+    @gl_load(gl_get_programiv, 				"glGetProgramiv"); 
+    @gl_load(gl_get_program_infolog, 		"glGetProgramInfoLog");
+    @gl_load(gl_get_string, 				"glGetString");
 }
